@@ -1,295 +1,228 @@
+import { useState } from "react";
+import jsPDF from "jspdf";
 
-import React, { useState, useMemo } from 'react';
-import type { Invoice } from './types';
-import Header from './components/Header';
-import CurrencyInput from './components/CurrencyInput';
+export default function App() {
+  const [valorTotalNotas, setValorTotalNotas] = useState<number | "">("");
+  const [valorTotalFrete, setValorTotalFrete] = useState<number | "">("");
+  const [percentualFrete, setPercentualFrete] = useState<number | null>(null);
+  const [numNotas, setNumNotas] = useState<number | "">("");
+  const [valoresNotas, setValoresNotas] = useState<number[]>([]);
+  const [notasCalculadas, setNotasCalculadas] = useState<[number, number][]>([]);
 
-declare global {
-  interface Window {
-    jspdf: any;
-  }
-}
-
-const parseFormattedCurrency = (formattedValue: string): number => {
-  if (!formattedValue) return 0;
-  const numberString = formattedValue.replace(/\./g, '').replace(',', '.');
-  return parseFloat(numberString);
-};
-
-const handleCurrencyInputChange = (setter: React.Dispatch<React.SetStateAction<string>>) => (e: React.ChangeEvent<HTMLInputElement>) => {
-  const rawValue = e.target.value;
-  const digits = rawValue.replace(/\D/g, '');
-  
-  if (digits === '') {
-    setter('');
-    return;
-  }
-
-  const numberValue = Number(digits) / 100;
-  const formatted = new Intl.NumberFormat('pt-BR', {
-    minimumFractionDigits: 2,
-  }).format(numberValue);
-
-  setter(formatted);
-};
-
-const App: React.FC = () => {
-  const [totalInvoices, setTotalInvoices] = useState('');
-  const [totalShipping, setTotalShipping] = useState('');
-  const [shippingPercentage, setShippingPercentage] = useState<number | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [numInvoices, setNumInvoices] = useState('1');
-  const [invoices, setInvoices] = useState<Invoice[]>([]);
-
-  const isPercentageCalculated = shippingPercentage !== null;
-
-  const calculatePercentage = () => {
-    setError(null);
-    const totalInvoicesValue = parseFormattedCurrency(totalInvoices);
-    const totalShippingValue = parseFormattedCurrency(totalShipping);
-
-    if (totalInvoicesValue === 0) {
-      setError('O valor total das notas não pode ser zero. Não é possível calcular o percentual do frete.');
+  const calcularPercentual = () => {
+    if (!valorTotalNotas || valorTotalNotas <= 0) {
+      alert("O valor total das notas não pode ser zero ou vazio.");
       return;
     }
-    
-    if (totalShippingValue < 0 || totalInvoicesValue < 0) {
-        setError('Os valores não podem ser negativos.');
-        return;
+    if (!valorTotalFrete || valorTotalFrete < 0) {
+      alert("Informe um valor válido para o frete.");
+      return;
+    }
+    const percentual = (Number(valorTotalFrete) / Number(valorTotalNotas)) * 100;
+    setPercentualFrete(percentual);
+    setNotasCalculadas([]);
+  };
+
+  const handleNotas = (index: number, valor: string) => {
+    const novasNotas = [...valoresNotas];
+    novasNotas[index] = parseFloat(valor) || 0;
+    setValoresNotas(novasNotas);
+  };
+
+  const calcularFretes = () => {
+    if (percentualFrete === null) {
+      alert("Calcule o percentual de frete primeiro.");
+      return;
+    }
+    const calculadas = valoresNotas.map((nota) => [
+      nota,
+      (nota * percentualFrete) / 100,
+    ]) as [number, number][];
+    setNotasCalculadas(calculadas);
+  };
+
+  const exportarPDF = () => {
+    if (!notasCalculadas.length) {
+      alert("Não há dados para exportar.");
+      return;
     }
 
-    const percentage = (totalShippingValue / totalInvoicesValue) * 100;
-    setShippingPercentage(percentage);
-
-    const count = parseInt(numInvoices, 10) || 1;
-    setInvoices(
-      Array.from({ length: count }, (_, i) => ({
-        id: i, value: '', shippingValue: 0,
-      }))
-    );
-  };
-  
-  const handleNumInvoicesChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const value = e.target.value.replace(/\D/g, '');
-    const count = parseInt(value, 10);
-
-    if (isNaN(count) || count < 1) {
-        setNumInvoices('');
-        setInvoices([]);
-        return;
-    }
-    
-    if (count > 100) return; // Limit to 100 invoices
-    setNumInvoices(value);
-    
-    const newInvoices: Invoice[] = Array.from({ length: count }, (_, i) => {
-      return invoices[i] || { id: i, value: '', shippingValue: 0 };
-    });
-    setInvoices(newInvoices);
-  };
-  
-  const handleInvoiceValueChange = (index: number, formattedValue: string) => {
-    if (shippingPercentage === null) return;
-
-    const newInvoices = [...invoices];
-    const invoiceValue = parseFormattedCurrency(formattedValue);
-    const shipping = (invoiceValue * shippingPercentage) / 100;
-
-    newInvoices[index] = { ...newInvoices[index], value: formattedValue, shippingValue: shipping };
-    setInvoices(newInvoices);
-  };
-
-  const resetCalculator = () => {
-    setTotalInvoices('');
-    setTotalShipping('');
-    setShippingPercentage(null);
-    setError(null);
-    setNumInvoices('1');
-    setInvoices([]);
-  };
-
-  const exportToPDF = () => {
-    if (!window.jspdf || !window.jspdf.jsPDF) {
-        alert("Erro: Biblioteca PDF não carregada.");
-        return;
-    }
-    const { jsPDF } = window.jspdf;
     const doc = new jsPDF();
+    doc.setFontSize(16);
+    doc.text("Resumo dos Cálculos de Frete", 10, 20);
 
-    doc.setFontSize(18);
-    doc.text("Resumo do Cálculo de Frete", 14, 22);
-    doc.setFontSize(11);
-    doc.setTextColor(100);
-    doc.text(`Percentual do Frete Aplicado: ${shippingPercentage?.toFixed(2).replace('.', ',')}%`, 14, 30);
-
-    const tableColumn = ["Nota Fiscal", "Valor da Nota (R$)", "Valor do Frete (R$)"];
-    const tableRows: (string | number)[][] = invoices
-      .filter(inv => inv.value)
-      .map(invoice => [
-        `Nota ${invoice.id + 1}`,
-        invoice.value,
-        invoice.shippingValue.toFixed(2).replace('.', ','),
-      ]);
-
-    const totalInvoiceValue = invoices.reduce((sum, inv) => sum + parseFormattedCurrency(inv.value), 0);
-    const totalShippingValue = invoices.reduce((sum, inv) => sum + inv.shippingValue, 0);
-
-    const totalRow = [
-      'TOTAL',
-      new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 2 }).format(totalInvoiceValue),
-      totalShippingValue.toFixed(2).replace('.', ',')
-    ];
-
-    doc.autoTable({
-        startY: 40,
-        head: [tableColumn],
-        body: tableRows,
-        foot: [totalRow],
-        theme: 'striped',
-        headStyles: { fillColor: [30, 58, 138] }, // Dark blue
-        footStyles: { fillColor: [203, 213, 225], textColor: [15, 23, 42], fontStyle: 'bold' },
+    let posY = 35;
+    notasCalculadas.forEach((nota, i) => {
+      doc.text(
+        `Nota ${i + 1}: R$${nota[0].toFixed(2)} | Frete: R$${nota[1].toFixed(2)}`,
+        10,
+        posY
+      );
+      posY += 10;
     });
-    
-    doc.save("resumo_frete.pdf");
-  };
-  
-  const { totalCalculatedInvoices, totalCalculatedShipping } = useMemo(() => {
-    return invoices.reduce((acc, inv) => {
-        acc.totalCalculatedInvoices += parseFormattedCurrency(inv.value);
-        acc.totalCalculatedShipping += inv.shippingValue;
-        return acc;
-    }, { totalCalculatedInvoices: 0, totalCalculatedShipping: 0 });
-  }, [invoices]);
 
+    doc.text(
+      `Percentual total de frete: ${percentualFrete?.toFixed(4)}%`,
+      10,
+      posY + 10
+    );
+
+    doc.save("resumo-frete.pdf");
+  };
+
+  const resetar = () => {
+    setValorTotalNotas("");
+    setValorTotalFrete("");
+    setPercentualFrete(null);
+    setNumNotas("");
+    setValoresNotas([]);
+    setNotasCalculadas([]);
+  };
 
   return (
-    <div className="min-h-screen font-sans flex flex-col items-center justify-center p-4">
-      <div className="w-full max-w-2xl mx-auto">
-        <Header />
-        <main className="bg-white rounded-xl shadow-lg p-6 md:p-8 transition-all duration-500">
-          
-          {/* --- Step 1: Percentage Calculation --- */}
-          <div className={`transition-opacity duration-300 ${isPercentageCalculated ? 'opacity-50' : 'opacity-100'}`}>
-            <h2 className="text-xl font-semibold text-slate-700 border-b pb-2 mb-4">1. Totais para Cálculo</h2>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
-              <CurrencyInput
-                label="Valor total das notas"
-                id="totalInvoices"
-                value={totalInvoices}
-                onChange={handleCurrencyInputChange(setTotalInvoices)}
-                disabled={isPercentageCalculated}
-              />
-              <CurrencyInput
-                label="Valor total do frete"
-                id="totalShipping"
-                value={totalShipping}
-                onChange={handleCurrencyInputChange(setTotalShipping)}
-                disabled={isPercentageCalculated}
-              />
-            </div>
-            {!isPercentageCalculated && (
-              <button
-                onClick={calculatePercentage}
-                className="w-full bg-blue-800 text-white font-bold py-2.5 px-4 rounded-lg hover:bg-blue-900 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-700 transition-colors"
-              >
-                Calcular Percentual
-              </button>
-            )}
-             {error && <p className="text-red-600 mt-4 text-sm text-center">{error}</p>}
-          </div>
+    <div
+      style={{
+        fontFamily: "Arial, sans-serif",
+        maxWidth: 500,
+        margin: "0 auto",
+        padding: "20px",
+        textAlign: "center",
+      }}
+    >
+      <h1 style={{ color: "#1e40af" }}>Calculadora de Frete</h1>
+      <p>Calcule o percentual e o valor do frete por nota fiscal.</p>
 
-          {/* --- Step 2: Invoice Details --- */}
-          <div className={`transition-all duration-500 ease-in-out overflow-hidden ${isPercentageCalculated ? 'max-h-[2000px] opacity-100 mt-8' : 'max-h-0 opacity-0 mt-0'}`}>
-            <div className="bg-blue-50 border-l-4 border-blue-500 text-blue-800 p-4 rounded-r-lg mb-6">
-                <p className="font-bold">O percentual do frete é {shippingPercentage?.toFixed(2).replace('.', ',')}%.</p>
-            </div>
-            
-            <h2 className="text-xl font-semibold text-slate-700 border-b pb-2 mb-4">2. Detalhes das Notas</h2>
-            
-            <div className="mb-6 max-w-xs">
-              <label htmlFor="numInvoices" className="block text-sm font-medium text-slate-700 mb-1">Quantidade de notas</label>
-              <input
-                type="number"
-                id="numInvoices"
-                value={numInvoices}
-                onChange={handleNumInvoicesChange}
-                className="block w-full rounded-lg border-slate-300 py-2 px-3 shadow-sm focus:border-blue-800 focus:ring-blue-800 sm:text-sm"
-                min="1"
-                max="100"
-              />
-            </div>
-            
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-4 mb-8">
-              {invoices.map((invoice, index) => (
-                <div key={invoice.id} className="relative">
-                  <CurrencyInput
-                    label={`Valor da Nota ${index + 1}`}
-                    id={`invoice-${index}`}
-                    value={invoice.value}
-                    onChange={(e) => handleInvoiceValueChange(index, e.target.value)}
-                  />
-                  <div className="text-right text-sm text-slate-500 mt-1 pr-1">
-                    Frete: <span className="font-medium text-slate-600">{new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(invoice.shippingValue)}</span>
-                  </div>
-                </div>
-              ))}
-            </div>
-
-            {/* --- Summary --- */}
-            <h2 className="text-xl font-semibold text-slate-700 border-b pb-2 mb-4">3. Resumo</h2>
-            <div className="bg-slate-50 rounded-lg p-4">
-                <div className="flow-root">
-                    <ul role="list" className="divide-y divide-slate-200">
-                        {invoices.filter(inv => inv.value).map((invoice) => (
-                            <li key={invoice.id} className="py-3 sm:py-4">
-                                <div className="flex items-center space-x-4">
-                                    <div className="flex-1 min-w-0">
-                                        <p className="text-sm font-medium text-slate-900 truncate">Nota {invoice.id + 1}</p>
-                                        <p className="text-sm text-slate-500 truncate">Valor: {new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(parseFormattedCurrency(invoice.value))}</p>
-                                    </div>
-                                    <div className="inline-flex items-center text-base font-semibold text-slate-900">
-                                        {new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(invoice.shippingValue)}
-                                    </div>
-                                </div>
-                            </li>
-                        ))}
-                         {invoices.filter(inv => inv.value).length === 0 && (
-                            <p className="text-sm text-slate-500 text-center py-4">Nenhuma nota inserida ainda.</p>
-                         )}
-                    </ul>
-                </div>
-                <div className="border-t-2 border-dashed border-slate-300 mt-4 pt-4 flex justify-between items-center font-bold text-slate-800">
-                    <span className="text-lg">TOTAL</span>
-                    <div className="text-right">
-                        <p>{new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(totalCalculatedShipping)}</p>
-                        <p className="text-sm font-normal text-slate-500">sobre {new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(totalCalculatedInvoices)}</p>
-                    </div>
-                </div>
-            </div>
-
-            {/* --- Actions --- */}
-            <div className="mt-8 flex flex-col md:flex-row gap-4">
-              <button
-                onClick={resetCalculator}
-                className="w-full md:w-auto flex-1 order-2 md:order-1 bg-slate-200 text-slate-800 font-bold py-2.5 px-4 rounded-lg hover:bg-slate-300 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-slate-400 transition-colors"
-              >
-                Novo Cálculo
-              </button>
-              <button
-                onClick={exportToPDF}
-                disabled={invoices.filter(inv => inv.value).length === 0}
-                className="w-full md:w-auto flex-1 order-1 md:order-2 bg-blue-800 text-white font-bold py-2.5 px-4 rounded-lg hover:bg-blue-900 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-700 transition-colors disabled:bg-slate-400 disabled:cursor-not-allowed"
-              >
-                Exportar Resumo (PDF)
-              </button>
-            </div>
-
-          </div>
-
-        </main>
+      <div style={{ marginTop: "20px" }}>
+        <input
+          type="number"
+          placeholder="Valor total das notas (R$)"
+          value={valorTotalNotas}
+          onChange={(e) => setValorTotalNotas(parseFloat(e.target.value))}
+          style={{ margin: 5, padding: 8, width: "80%" }}
+        />
+        <input
+          type="number"
+          placeholder="Valor total do frete (R$)"
+          value={valorTotalFrete}
+          onChange={(e) => setValorTotalFrete(parseFloat(e.target.value))}
+          style={{ margin: 5, padding: 8, width: "80%" }}
+        />
+        <button
+          onClick={calcularPercentual}
+          style={{
+            backgroundColor: "#1e40af",
+            color: "#fff",
+            padding: "10px 20px",
+            border: "none",
+            borderRadius: "8px",
+            cursor: "pointer",
+            marginTop: 10,
+          }}
+        >
+          Calcular Percentual
+        </button>
       </div>
+
+      {percentualFrete !== null && (
+        <div style={{ marginTop: "20px" }}>
+          <h3>Percentual do frete: {percentualFrete.toFixed(4)}%</h3>
+
+          <input
+            type="number"
+            placeholder="Quantidade de notas"
+            value={numNotas}
+            onChange={(e) => setNumNotas(parseInt(e.target.value))}
+            style={{ margin: 5, padding: 8, width: "60%" }}
+          />
+
+          {numNotas > 0 &&
+            Array.from({ length: Number(numNotas) }).map((_, i) => (
+              <div key={i} style={{ marginTop: "10px" }}>
+                <input
+                  type="number"
+                  placeholder={`Valor da nota ${i + 1} (R$)`}
+                  onChange={(e) => handleNotas(i, e.target.value)}
+                  style={{ padding: 8, width: "70%" }}
+                />
+              </div>
+            ))}
+
+          {numNotas > 0 && (
+            <button
+              onClick={calcularFretes}
+              style={{
+                backgroundColor: "#1e40af",
+                color: "#fff",
+                padding: "10px 20px",
+                border: "none",
+                borderRadius: "8px",
+                cursor: "pointer",
+                marginTop: 15,
+              }}
+            >
+              Calcular Frete por Nota
+            </button>
+          )}
+        </div>
+      )}
+
+      {notasCalculadas.length > 0 && (
+        <div style={{ marginTop: "30px", textAlign: "left" }}>
+          <h3>Resumo dos cálculos:</h3>
+          {notasCalculadas.map((nota, i) => (
+            <p key={i}>
+              Nota {i + 1}: R${nota[0].toFixed(2)} | Frete:{" "}
+              <span style={{ color: "#dc2626" }}>R${nota[1].toFixed(2)}</span>
+            </p>
+          ))}
+          <p>
+            <strong>Percentual total:</strong>{" "}
+            {percentualFrete?.toFixed(4)}%
+          </p>
+
+          <div style={{ marginTop: "15px" }}>
+            <button
+              onClick={exportarPDF}
+              style={{
+                backgroundColor: "#0d9488",
+                color: "#fff",
+                padding: "10px 20px",
+                border: "none",
+                borderRadius: "8px",
+                cursor: "pointer",
+                marginRight: 10,
+              }}
+            >
+              Exportar Resumo
+            </button>
+
+            <button
+              onClick={resetar}
+              style={{
+                backgroundColor: "#64748b",
+                color: "#fff",
+                padding: "10px 20px",
+                border: "none",
+                borderRadius: "8px",
+                cursor: "pointer",
+              }}
+            >
+              Novo Cálculo
+            </button>
+          </div>
+        </div>
+      )}
+
+      <footer
+        style={{
+          textAlign: "center",
+          marginTop: "50px",
+          color: "#555",
+          fontSize: "0.9rem",
+        }}
+      >
+        Powered by <strong style={{ color: "#1e40af" }}>tassioandr</strong>
+      </footer>
     </div>
   );
-};
-
-export default App;
+}
