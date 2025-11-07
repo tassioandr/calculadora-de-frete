@@ -1,0 +1,5 @@
+
+{
+  "name": "Calculadora de Frete",
+  "description": "Crie um aplicativo que calcule o percentual e o valor proporcional de frete sobre notas fiscais, de forma simples e intuitiva. O usuário informa o valor total das notas e o valor total do frete, e o app calcula o percentual do frete. Depois, o usuário pode inserir várias notas individuais, e o aplicativo mostrará o valor de frete correspondente a cada uma, com resumo final."
+}
