@@ -1,20 +1,29 @@
-<div align="center">
-<img width="1200" height="475" alt="GHBanner" src="https://github.com/user-attachments/assets/0aa67016-6eaf-458a-adb2-6e31a0763ed6" />
-</div>
+# Calculadora de Frete
 
-# Run and deploy your AI Studio app
+Projeto pronto para deploy no GitHub + Vercel.
 
-This contains everything you need to run your app locally.
+## O que inclui
+- React + TypeScript (Vite)
+- Exportação de resumo em PDF (jspdf + html2canvas)
+- Logo simples SVG
+- Rodapé com `powered by tassioandr`
 
-View your app in AI Studio: https://ai.studio/apps/temp/1
+## Como publicar no GitHub
+1. Crie um repositório no GitHub chamado `calculadora-de-frete`.
+2. Clone o repositório localmente e copie todos os arquivos deste projeto para a pasta clonada.
+3. Faça `git add .`, `git commit -m "Initial commit"` e `git push origin main`.
 
-## Run Locally
+## Deploy na Vercel
+1. Acesse https://vercel.com e faça login com sua conta.
+2. Clique em "Add New Project" e conecte o repositório `calculadora-de-frete`.
+3. Vercel detecta automaticamente Vite + React. Clique em **Deploy**.
+4. Aguarde o deploy e abra o link fornecido pela Vercel.
+5. No celular, abra o link e escolha "Adicionar à tela inicial" para instalar como app.
 
-**Prerequisites:**  Node.js
-
-
-1. Install dependencies:
-   `npm install`
-2. Set the `GEMINI_API_KEY` in [.env.local](.env.local) to your Gemini API key
-3. Run the app:
-   `npm run dev`
+## Notas
+- Se desejar testar localmente:
+  ```bash
+  npm install
+  npm run dev
+  ```
+- As dependências relevantes estão em `package.json`. Vercel instalará automaticamente durante o deploy.
